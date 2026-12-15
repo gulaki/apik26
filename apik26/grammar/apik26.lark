@@ -83,7 +83,7 @@ goto_stmt: GOTO IDENT
 
 // A cast is written like a call: `f64(n)`. Only these types can be named
 // today (in casts and declarations); see the reserved type names below.
-type_name: I64 | F32 | F64 | BOOL
+type_name: I8 | I16 | I32 | I64 | U8 | U16 | U32 | U64 | CHAR | BYTE | F32 | F64 | BOOL
 
 ADD_OP: "+" | "-"
 // `//` before `/`, so `a // b` is never lexed as two divisions.

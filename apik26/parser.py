@@ -380,10 +380,13 @@ _TERMINAL_WORDS = {
     "POW_OP": "an operator",
     "SIGN": "'+' or '-'",
 }
+# The type names a program can use, which start a declaration or a cast
+# (the grammar's type_name).
+_TYPE_TERMINALS = ("I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64", "CHAR", "BYTE", "F32", "F64", "BOOL")
 _KEYWORDS = {
     "PRINT", "INPUT", "IF", "ELIF", "ELSE", "WHILE", "LABEL", "GOTO",
     "BREAK", "CONTINUE", "AS",
-    "I64", "F32", "F64", "BOOL", "TRUE", "FALSE", "AND", "OR", "NOT",
+    *_TYPE_TERMINALS, "TRUE", "FALSE", "AND", "OR", "NOT",
 }
 
 # When every terminal of a group is expected, say the group's name instead.
@@ -391,10 +394,10 @@ _GROUPS = [
     ("an operator", {"ADD_OP", "MUL_OP", "POW_OP", "COMP_OP", "AND", "OR"}),
     ("a statement", {
         "PRINT", "INPUT", "IF", "WHILE", "BREAK", "CONTINUE", "LABEL", "GOTO", "IDENT", "LBRACE",
-        "I64", "F32", "F64", "BOOL",
+        *_TYPE_TERMINALS,
     }),
     ("an expression", {
-        "INT_LIT", "FLOAT_LIT", "IDENT", "LPAR", "SIGN", "I64", "F32", "F64", "BOOL", "TRUE", "FALSE", "NOT",
+        "INT_LIT", "FLOAT_LIT", "IDENT", "LPAR", "SIGN", *_TYPE_TERMINALS, "TRUE", "FALSE", "NOT",
     }),
 ]
 

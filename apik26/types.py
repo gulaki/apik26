@@ -75,7 +75,7 @@ _BY_NAME.update({"char": U8, "byte": U8})
 TYPE_NAMES = frozenset(_BY_NAME) | {"str"}
 
 # Types a program can name today (in a declaration or a cast).
-SUPPORTED = (I64, F32, F64, BOOL)
+SUPPORTED = (I8, I16, I32, I64, U8, U16, U32, U64, F32, F64, BOOL)
 
 # The type of a literal that nothing else gives a type to.
 DEFAULT_INT = I64
