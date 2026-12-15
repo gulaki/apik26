@@ -946,7 +946,7 @@ class CEmitter:
                 self._line(f"{self._use('apik_print_f64')}({_without_outer_parentheses(self._expr(stmt.value))});")
         elif isinstance(stmt, Input):
             symbol = self._scopes[-1].lookup(stmt.name)
-            self._line(f"{c_variable(stmt.name)} = {self._use(f"apik_read_{symbol.type.name}")}();")
+            self._line(f"{c_variable(stmt.name)} = {self._use(f'apik_read_{symbol.type.name}')}();")
         elif isinstance(stmt, Let):
             symbol = self._scopes[-1].lookup(stmt.name)
             self._line(f"{c_variable(stmt.name)} = {self._operand(stmt.value, symbol.type)};")
