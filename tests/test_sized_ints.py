@@ -107,7 +107,7 @@ def test_unsigned_division_and_power(run_apik, name):
 
 
 def test_u64_above_i64(run_apik):
-    program = "u64: a = 18446744073709551615, b = 9223372036854775808\nprint a - b\nprint b + b - 1\nprint a // 3\n"
+    program = "u64: a = 18446744073709551615, b = 9223372036854775808\nprint a - b\nprint b - 1 + b\nprint a // 3\n"
     assert run_apik(program) == "9223372036854775807\n18446744073709551615\n6148914691236517205\n"
 
 
@@ -201,8 +201,9 @@ def test_casts_out_of_range_trap(run_trapping, program, column, target):
 
 
 def test_cast_of_a_constant_is_checked_at_compile_time(compiler):
-    assert codes(compiler, "print u8(256)\n") == ["E0503"]
-    assert codes(compiler, "print u64(-1)\n") == ["E0503"]
+    assert codes(compiler, "print u8(256)\n") == ["E0401"]
+    assert codes(compiler, "print u64(-1)\n") == ["E0401"]
+    assert codes(compiler, "print u8(255 + 1)\n") == ["E0503"]
     assert codes(compiler, "print i8(127)\n") == []
 
 
@@ -231,7 +232,8 @@ def test_random_expressions_match_python(build_apik, name):
 
     rng = random.Random(random_seed(20261214) + ALL.index(name))
     low, high = limits(name)
-    values = sorted({low, low + 1, low // 2, -7, -2, -1, 0, 1, 2, 3, 7, high // 3, high - 1, high} & set(range(low, high + 1)))
+    values = sorted(v for v in {low, low + 1, low // 2, -7, -2, -1, 0, 1, 2, 3, 7, high // 3, high - 1, high}
+                    if low <= v <= high)
     ops = ["+", "-", "*", "//", "%", "**"]
 
     def checked(op, x, y):
@@ -257,3 +259,10 @@ def test_random_expressions_match_python(build_apik, name):
     proc = build_apik("\n".join(lines) + "\n", [*require_ubsan(), "-Werror"])("")
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.split() == expected
+
+
+def test_a_syntax_error_after_an_operator_still_says_expected_an_expression(compiler):
+    # The new type names can start an expression (a cast); they are grouped,
+    # not listed one by one.
+    result = compiler.compile("u8: m = 1\nw = m +% 1\n")
+    assert result.diagnostics[0].message == "unexpected '%'; expected an expression"

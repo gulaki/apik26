@@ -220,14 +220,18 @@ def test_parse_without_a_collector_raises_with_the_diagnostics():
     assert [d.code.code for d in info.value.diagnostics] == ["E0101"]
 
 
+# The type names that start a declaration or a cast.
+TYPES = {"I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64", "CHAR", "BYTE", "F32", "F64", "BOOL"}
+
+
 @pytest.mark.parametrize("expected, words", [
-    ({"IDENT", "INT_LIT", "FLOAT_LIT", "LPAR", "SIGN", "I64", "F32", "F64", "BOOL", "TRUE", "FALSE", "NOT"},
+    ({"IDENT", "INT_LIT", "FLOAT_LIT", "LPAR", "SIGN", *TYPES, "TRUE", "FALSE", "NOT"},
      "an expression"),
     # After an operator `not` cannot come next; that is still an expression.
-    ({"IDENT", "INT_LIT", "FLOAT_LIT", "LPAR", "SIGN", "I64", "F32", "F64", "BOOL", "TRUE", "FALSE"},
+    ({"IDENT", "INT_LIT", "FLOAT_LIT", "LPAR", "SIGN", *TYPES, "TRUE", "FALSE"},
      "an expression"),
     ({"PRINT", "INPUT", "IF", "WHILE", "BREAK", "CONTINUE", "LABEL", "GOTO", "IDENT", "LBRACE",
-      "I64", "F32", "F64", "BOOL", "RBRACE", "_NL"},
+      *TYPES, "RBRACE", "_NL"},
      "a statement, '}' or end of line"),
     ({"_NL", "SEMICOLON", "$END"}, "end of line"),
     ({"$END"}, "end of file"),
