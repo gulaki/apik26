@@ -27,6 +27,16 @@ numbers.
 
 ## Unreleased
 
+### Added
+
+- The integer types `i8`, `i16`, `i32`, `u8`, `u16`, `u32` and `u64`
+  (`char` and `byte` are `u8`), in declarations, casts, `input` and `print`.
+  Arithmetic stays in the operands' type and stops the program on overflow,
+  including an unsigned result below 0. Mixed types work in the smallest
+  type that holds both (`i8 + u8` is `i16`, `i32 + u32` is `i64`), and a
+  cast between integer types stops the program when the value is out of
+  range. Negating an unsigned value is an error (E0513).
+
 ### Fixed
 
 - The generated C builds without warnings under MSVC: the `#pragma GCC

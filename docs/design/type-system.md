@@ -18,7 +18,7 @@ The type system is built in numbered tasks, each starting from failing tests.
 |---|---|---|
 | 1 | `i64`, `f64`, `f32`; Python-style literals; inference; checked i64 arithmetic; casts | done |
 | 2 | `bool`, `true`/`false`, `and`/`or`/`not`; conditions as expressions (`while n {`); comparison chains | done |
-| 3 | `i8` ... `i32`, `u8` ... `u64` (`char`, `byte` = `u8`), the full promotion table | next |
+| 3 | `i8` ... `i32`, `u8` ... `u64` (`char`, `byte` = `u8`), the full promotion table | done |
 | 4 | Explicit declarations `i64: a, b = 5` | done |
 | 5 | Chained `a = b = 0` and multiple `a, b = b, a` assignment | done |
 | 6 | `**`: checked integer powers, `pow`/`powf` for floats; headers and `-lm` only when used | done |
@@ -36,10 +36,9 @@ Functions themselves are drafted in [functions.md](functions.md) and
 
 | Type | C lowering | Status |
 |---|---|---|
-| `i64` | `int64_t` | implemented; checked arithmetic |
+| `i8` `i16` `i32` `i64`, `u8` `u16` `u32` `u64` | `int8_t` ... `uint64_t` | implemented; checked arithmetic; `char` and `byte` are `u8` |
 | `f64` | `double` | implemented; IEEE 754 |
 | `f32` | `float` | implemented; IEEE 754 |
-| `i8` `i16` `i32`, `u8` `u16` `u32` `u64` | `int8_t` ... `uint64_t` | planned; `char` and `byte` are `u8` |
 | `bool` | `uint8_t`, always 0 or 1 | implemented; see [Booleans](#booleans) |
 | `f16`, `f128` | `_Float16`, `_Float128` | planned, per target: not in C11, and Apple arm64 has no binary128 |
 | `str` | an array, once arrays exist | planned |
@@ -112,8 +111,8 @@ cannot be read by its own value (`i64: a = a` is E0201).
   executes, so after a backward `goto` the variable starts again. Like every
   variable, it is also declared and zeroed at the top of its C block, so a
   `goto` can never skip its declaration.
-- Only the types that exist can be declared: `i64`, `f64`, `f32` and `bool`
-  for now.
+- Only the types that exist can be declared: every integer type, `f64`,
+  `f32` and `bool` for now.
 
 ### Chained assignment
 
@@ -161,7 +160,7 @@ the operands need an explicit cast (E0502).
 |---|---|
 | `i64 + i64` | `i64` |
 | `f32 + f64` | `f64` |
-| `i32 + u32` | `i64` (planned types) |
+| `i32 + u32` | `i64` |
 | `i32 + f32` | `f64`: f32 holds integers exactly only up to 2^24 |
 | `i64 + f64` | error: f64 is exact only up to 2^53 |
 | `i64 + u64` | error: no type holds both |
@@ -225,9 +224,9 @@ no pointer casts.
 |---|---|
 | widening (`f32 -> f64`) | exact |
 | integer -> float | rounds to nearest |
-| float -> integer | truncates toward zero; NaN or out of range is a runtime error (C11 6.3.1.4 makes it undefined) |
+| float -> integer (any width) | truncates toward zero; NaN or out of range is a runtime error (C11 6.3.1.4 makes it undefined) |
 | `f64 -> f32` | rounds to nearest; beyond the f32 range gives ±inf as IEEE 754 does (a plain C cast is undefined there, C11 6.3.1.5); NaN stays NaN |
-| integer narrowing | planned: checked, with explicit wrapping forms such as `wrap_u8(x)` |
+| integer -> integer | exact when the target holds every value of the source; otherwise checked: out of range is a runtime error. Explicit wrapping forms such as `wrap_u8(x)` are planned |
 | `bool(n)` from an integer | `n != 0` |
 | `bool(x)` from a float | compile error (E0505): a float has no truth value; compare it |
 | `i64(b)`, `f64(b)`, `f32(b)` from a bool | 0 or 1, exact |
@@ -274,9 +273,16 @@ and another bool. In C each of these gives 0 or 1. `input` cannot read a bool (E
 
 ## Runtime checks
 
-i64 `+ - * // %` and negation are checked before the operation and stop the
-program with the APIK26 position on failure: overflow, division by zero and
-`INT64_MIN // -1`. Float arithmetic is IEEE 754: `1.0 / 0` is `inf`. ISO C
+Integer `+ - * // % **` and negation are checked in every integer type and
+stop the program with the APIK26 position on failure: overflow (for an
+unsigned type, also a result below 0), division by zero and `MIN // -1`.
+Each operation stays in its operands' type, whatever C's integer promotions
+would do: the helpers for `i8` ... `u32` widen to `int64_t` or `uint64_t`,
+where the result cannot overflow, check it against the type's range and
+only then convert back; `u16 * u16` computed in C's promoted `int` could
+overflow it. The `i64` and `u64` helpers check before the operation.
+Unary `-` on an unsigned value is a compile error (E0513), and comparing two
+types that no type holds both (`i64` and `u64`) is E0502 like any operator. Float arithmetic is IEEE 754: `1.0 / 0` is `inf`. ISO C
 only promises that on compilers that implement Annex F, so float division by
 zero goes through a helper that gives the IEEE result without dividing, and
 the rest relies on the compiler's IEEE floats (ub-catalogue.md rows 2 and 25).
