@@ -501,6 +501,12 @@ class SemanticAnalyzer:
                 return None
             if isinstance(info, _Const) and expr.operator == "-":
                 return _Const(-info.value)
+            if expr.operator == "-" and isinstance(info, ScalarType) and info.kind == "uint":
+                self._diagnostics.error(
+                    codes.UNSIGNED_NEGATION, expr.location, type=info,
+                    help="convert to a signed type first, such as -i64(...)",
+                )
+                return None
             return info
         if isinstance(expr, Binary):
             return self._binary(expr, scope)

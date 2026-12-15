@@ -105,6 +105,7 @@ FLOAT_DIVISION = _register("E0511", "float-only-division", "'/' divides floats, 
 NEGATIVE_EXPONENT = _register(
     "E0512", "negative-exponent", "an integer power needs an exponent of 0 or more, not {exponent}",
 )
+UNSIGNED_NEGATION = _register("E0513", "unsigned-negation", "cannot negate {type}: it has no negative values")
 
 ASSIGNMENT_COUNT_MISMATCH = _register(
     "E0601", "assignment-count-mismatch", "assignment has {targets} but {values}",

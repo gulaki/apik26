@@ -249,7 +249,8 @@ print x
 
 | Type | What it is |
 |---|---|
-| `i64` | 64-bit signed integer. Arithmetic is checked: overflow stops the program. |
+| `i8`, `i16`, `i32`, `i64` | Signed integers of 8 to 64 bits. Arithmetic is checked: overflow stops the program. |
+| `u8`, `u16`, `u32`, `u64` | Unsigned integers of 8 to 64 bits, also checked: going below 0 stops the program too. `char` and `byte` are other names for `u8`. |
 | `f64` | 64-bit IEEE 754 float. |
 | `f32` | 32-bit IEEE 754 float. |
 | `bool` | `true` or `false`. See [Booleans](#booleans). |
@@ -266,7 +267,8 @@ decimal number cannot start with `0`, because in C `017` would mean 15; write
 `17`, or `0o17` for octal.
 
 A literal takes the type that its context needs, as long as its value fits
-exactly. On its own, an integer literal is an `i64` and a float literal an
+exactly: with `u8: c`, the `1` in `c + 1` is a `u8`, and `c + 300` is an
+error. On its own, an integer literal is an `i64` and a float literal an
 `f64`.
 
 ```apik
@@ -401,11 +403,69 @@ print x ** -1
 print 2 ** -1
 ```
 
+### Sized integers
+
+Each integer type has its own range, and arithmetic stays in the type of its
+operands: `u8 + u8` is a `u8`, and a result outside its range stops the
+program, even where C would quietly compute it in a wider `int`.
+
+| Type | Range |
+|---|---|
+| `i8` | -128 to 127 |
+| `i16` | -32768 to 32767 |
+| `i32` | -2147483648 to 2147483647 |
+| `i64` | -9223372036854775808 to 9223372036854775807 |
+| `u8` (`char`, `byte`) | 0 to 255 |
+| `u16` | 0 to 65535 |
+| `u32` | 0 to 4294967295 |
+| `u64` | 0 to 18446744073709551615 |
+
+```apik
+u8: level = 250
+level = level + 5
+print level
+u64: big = 18446744073709551615
+print big // 2
+i8: t = -7
+print t // 2
+```
+
+```output
+255
+9223372036854775807
+-4
+```
+
+An unsigned value cannot be negated (E0513): `-n` would be negative for
+every `n` but 0. Convert it first, such as `-i64(n)`. Subtracting below 0
+stops the program:
+
+```apik-error
+# expect: E0513 at 3:7
+u32: n = 5
+print -n
+```
+
 ### Mixing types
 
 An operator or a comparison on two types works in the smallest type that
-holds every value of both. `f32 + f64` is an `f64`. No type holds every
-`i64` and every `f64` exactly, so mixing them needs a cast:
+holds every value of both:
+
+| Operands | Work in |
+|---|---|
+| `i8` and `u8` | `i16` |
+| `u8` and `u16` | `u16` |
+| `i32` and `u32` | `i64` |
+| `i32` and `f32` | `f64`: an `f32` holds integers exactly only up to 2^24 |
+| `f32` and `f64` | `f64` |
+| `i64` and `u64` | none: cast one side |
+| `i64` and `f64` | none: an `f64` holds integers exactly only up to 2^53 |
+
+So `i8: a = 127` and `u8: b = 255` give `a + b` = 382, with no overflow, and
+`a < b` compares the true values. Assignment follows the same rule: a
+variable takes a value of another type only if it holds every value of that
+type, so `u16: w = b` is fine and `u8: c = a` is a type mismatch (E0501).
+Where no type holds both, the program says which conversion it means:
 
 ```apik-error
 # expect: E0502 at 4:9
@@ -416,14 +476,16 @@ print n * x
 
 ### Casts
 
-A cast is written like a call: `i64(x)`, `f64(n)`, `f32(x)`, `bool(n)`.
+A cast is written like a call: `i64(x)`, `u8(n)`, `f64(n)`, `f32(x)`, `bool(n)`.
+Every type name works, `char(n)` and `byte(n)` included.
 
 | Cast | Result |
 |---|---|
 | `f64(n)`, `f32(n)` from an integer | the nearest float |
 | `f64(x)` from an `f32` | exact |
 | `f32(x)` from an `f64` | the nearest `f32`; out of range gives ±inf |
-| `i64(x)` from a float | truncated toward zero; NaN or out of range stops the program |
+| `u8(n)`, `i64(n)`, ... from another integer | the same value; out of range stops the program |
+| `i64(x)`, `u8(x)`, ... from a float | truncated toward zero; NaN or out of range stops the program |
 | `bool(n)` from an integer | `n != 0`; from a float it is an error (E0505) |
 | `i64(flag)`, `f64(flag)`, `f32(flag)` from a bool | 0 or 1 |
 
@@ -433,12 +495,15 @@ x = 0.5
 print f64(n) * x
 print i64(2.75)
 print i64(-2.75)
+i64: k = 200
+print u8(k)
 ```
 
 ```output
 1.50
 2
 -2
+200
 ```
 
 ## Booleans
@@ -709,11 +774,13 @@ Some mistakes can only be found while the program runs. The program checks
 for them before doing the operation, prints where it happened, and stops
 with a nonzero exit status:
 
-- integer overflow in `+`, `-`, `*`, `//`, `**` or negation, including
-  `-9223372036854775808 // -1`;
+- integer overflow in `+`, `-`, `*`, `//`, `**` or negation, in every
+  integer type, including `-9223372036854775808 // -1` and an unsigned
+  subtraction below 0;
 - an integer `**` with a negative exponent;
 - `//` or `%` by zero (float division by zero gives `inf` or `nan`);
-- `i64(x)` where `x` is NaN, infinite or out of range.
+- a cast to an integer type, such as `u8(n)` or `i64(x)`, of a value out of
+  its range, or of NaN or infinity.
 
 Everything the program printed before the error comes out first, even when
 the output goes to a file or a pipe.
@@ -730,16 +797,14 @@ These cannot be used as names: `print`, `input`, `if`, `elif`, `else`,
 `while`, `break`, `continue`, `as`, `label`, `goto`, `true`, `false`, `and`,
 `or`, `not`, and the type
 names `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f16`, `f32`,
-`f64`, `f128`, `bool`, `char`, `byte` and `str`. Only `i64`, `f64`, `f32` and
-`bool` are usable types so far; the others are reserved for later.
+`f64`, `f128`, `bool`, `char`, `byte` and `str`. `f16`, `f128` and `str` are
+reserved for later; the others are usable types.
 
 ## Not available yet
 
 | Feature | Plan |
 |---|---|
-| `i8` ... `i32`, `u8` ... `u64` (`char` and `byte` are `u8`) | [next steps](design/type-system.md#status-and-next-steps), task 3 |
-| `f16`, `f128` | task 7 |
-| `//` and `%` on floats | next |
+| `f16`, `f128` | [next steps](design/type-system.md#status-and-next-steps), task 7 |
 | `floor(x)`, `sqrt(x)` and other maths functions | with functions and `use math` |
 | wrapping operators (`+%`) | [type-system.md](design/type-system.md#runtime-checks) |
 | functions, tracebacks, `try`/`except` | draft: [functions.md](design/functions.md), [runtime-errors.md](design/runtime-errors.md) |
@@ -754,8 +819,11 @@ zero, at the top of that C block, so a `goto` can never skip its declaration.
 `break` and `continue` of the innermost loop are C's own; for an outer loop
 they become a `goto` to a label the compiler puts after that loop
 (`break_pairs_1`) or at the end of its body (`continue_pairs_1`).
-Integer arithmetic calls small checked helpers such as `apik_add_i64`,
-emitted only when a program uses them. A `bool` is a `uint8_t` that is
+Integer arithmetic calls small checked helpers such as `apik_add_i64` or
+`apik_mul_u16`, emitted only when a program uses them. Each integer type is
+its `<stdint.h>` type (`int8_t` ... `uint64_t`); the helpers widen their
+operands to 64 bits before any operation, so C's integer promotions never
+decide a result. A `bool` is a `uint8_t` that is
 always 0 or 1, and `and`/`or` become C's `&&` and `||`. The C builds with
 `cc -std=c11 -pedantic-errors -Wall -Wextra`. One known exception to a
 warning-free build: comparing a variable with itself (`a == a`) makes clang

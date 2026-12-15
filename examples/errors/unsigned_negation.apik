@@ -1,0 +1,5 @@
+# An unsigned value has no negative values, so -n is an error.
+# Convert it to a signed type first: -i64(n).
+u32: n = 5
+# expect: E0513 at 5:7
+print -n
